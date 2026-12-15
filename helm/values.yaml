@@ -125,6 +125,11 @@ updater:
   # Needs eclCredentials.secretName to exist in the namespace first, or the
   # job pods sit in CreateContainerConfigError.
   enabled: true
+  # Suspended by hand on 2026-11-21 while the 6h22m first run was being
+  # investigated, which Helm could not see. That run turned out to be a full
+  # crawl of all 44,196 IDs, not a stall, so the schedule is back on. Declared
+  # here so an upgrade can neither resume nor re-suspend it behind your back.
+  suspend: false
   # Nightly. The ECL is quiet at this hour and a run only walks IDs added since
   # the checkpoint, so it is minutes, not hours.
   schedule: "0 5 * * *"

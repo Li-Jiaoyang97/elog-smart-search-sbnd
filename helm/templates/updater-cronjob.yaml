@@ -7,6 +7,7 @@ metadata:
     {{- include "elog-search.labels" . | nindent 4 }}
 spec:
   schedule: {{ .Values.updater.schedule | quote }}
+  suspend: {{ .Values.updater.suspend }}
   {{- with .Values.updater.timeZone }}
   # Requires Kubernetes 1.27+. Leave empty to schedule in the cluster's own
   # timezone, which is what the controller does when this field is absent.
