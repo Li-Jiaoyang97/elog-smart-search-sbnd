@@ -34,6 +34,7 @@ spec:
             # qdrantExternalHost when the subchart is disabled.
             - name: QDRANT_HOST
               value: {{ include "elog-search.qdrantHost" . | quote }}
+            {{- include "elog-search.threadEnv" .Values.threads | nindent 12 }}
           volumeMounts:
             - name: models
               mountPath: {{ .Values.models.mountPath }}

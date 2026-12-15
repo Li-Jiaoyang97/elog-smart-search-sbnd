@@ -50,3 +50,29 @@ Mirrors the subchart's own fullname rule; helm/verify.sh asserts the two match.
 {{- required "qdrant.enabled is false, so qdrantExternalHost must be set" .Values.qdrantExternalHost -}}
 {{- end -}}
 {{- end -}}
+
+{{/*
+Thread pool limits for PyTorch, OpenMP and BLAS.
+
+nproc inside a container reports the node's core count - 126 on okdprod1 - and
+neither PyTorch nor OpenMP reads the cgroup quota. Left alone they size their
+pools for 126 cores while the cgroup allows 2, so ~256 threads spend the whole
+quota context-switching. OMP_WAIT_POLICY matters just as much: the default is
+ACTIVE, so idle OpenMP threads busy-wait and consume CPU they are not using.
+
+Takes the thread count as its argument, so each workload passes its own CPU limit.
+*/}}
+{{- define "elog-search.threadEnv" -}}
+- name: OMP_NUM_THREADS
+  value: {{ . | quote }}
+- name: MKL_NUM_THREADS
+  value: {{ . | quote }}
+- name: OPENBLAS_NUM_THREADS
+  value: {{ . | quote }}
+- name: NUMEXPR_NUM_THREADS
+  value: {{ . | quote }}
+- name: OMP_WAIT_POLICY
+  value: PASSIVE
+- name: TOKENIZERS_PARALLELISM
+  value: "false"
+{{- end -}}

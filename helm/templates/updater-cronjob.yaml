@@ -52,6 +52,7 @@ spec:
               env:
                 - name: QDRANT_HOST
                   value: {{ include "elog-search.qdrantHost" . | quote }}
+                {{- include "elog-search.threadEnv" .Values.updater.threads | nindent 16 }}
                 # Checkpoint, repair state and logs, on the volume below.
                 - name: ELOG_STATE_DIR
                   value: {{ .Values.updater.stateMountPath | quote }}

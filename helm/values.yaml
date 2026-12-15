@@ -28,6 +28,10 @@ config:
   rerankModelPath: /app/ElogSemanticSearch/models/bge-reranker-base
   rerankTop: "50"
 
+# Must match resources.limits.cpu below. See elog-search.threadEnv in
+# _helpers.tpl for why leaving this to PyTorch is a 20x slowdown here.
+threads: "2"
+
 resources:
   requests:
     cpu: 500m
@@ -130,6 +134,8 @@ updater:
   # --dry_run is the useful one for a first manual trigger.
   args: []
   stateMountPath: /state
+  # Must match updater.resources.limits.cpu below.
+  threads: "2"
   startingDeadlineSeconds: 3600
   successfulJobsHistoryLimit: 3
   failedJobsHistoryLimit: 3
