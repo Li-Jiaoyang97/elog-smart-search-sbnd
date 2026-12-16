@@ -1,0 +1,84 @@
+{{- if and .Values.updater.enabled .Values.notify.prometheusRule.enabled }}
+{{- $full := include "elog-search.fullname" . }}
+# Second line of defence, independent of the Slack notifier.
+#
+# The notifier knows far more about *what* went wrong - it reads the run's own
+# log - but it is itself a CronJob on the same cluster, so it cannot report its
+# own failure to start. These rules come from kube-state-metrics, outside this
+# namespace entirely, and the last one exists specifically to catch a notifier
+# that has stopped working.
+#
+# Requires user-workload monitoring to be enabled on the cluster. Check with:
+#   oc get ns openshift-user-workload-monitoring
+#   oc get crd prometheusrules.monitoring.coreos.com
+# If either is missing this template produces an object nothing will evaluate,
+# so it is off by default.
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: {{ $full }}-updater
+  labels:
+    {{- include "elog-search.labels" . | nindent 4 }}
+spec:
+  groups:
+    - name: {{ $full }}-updater
+      rules:
+        - alert: ElogUpdaterJobFailed
+          expr: |
+            max by (namespace, job_name) (
+              kube_job_status_failed{namespace="{{ .Release.Namespace }}", job_name=~"{{ $full }}-updater-.*"}
+            ) > 0
+          for: 15m
+          labels:
+            severity: critical
+          annotations:
+            summary: "ELog index updater Job failed"
+            description: >-
+              {{ `{{ $labels.job_name }}` }} has a failed pod. backoffLimit is 1,
+              so this is the second failure in a row. The index is not advancing.
+              Check with: oc logs job/{{ `{{ $labels.job_name }}` }}
+
+        - alert: ElogUpdaterStale
+          expr: |
+            time() - max(
+              kube_cronjob_status_last_successful_time{namespace="{{ .Release.Namespace }}", cronjob="{{ $full }}-updater"}
+            ) > {{ mul .Values.notify.staleHours 3600 }}
+          for: 30m
+          labels:
+            severity: critical
+          annotations:
+            summary: "ELog index updater has not succeeded in {{ .Values.notify.staleHours }}h"
+            description: >-
+              Searches still work but return a stale index: entries written to
+              ECL since the last successful run are missing.
+
+        - alert: ElogUpdaterSuspended
+          expr: |
+            max(
+              kube_cronjob_spec_suspend{namespace="{{ .Release.Namespace }}", cronjob="{{ $full }}-updater"}
+            ) == 1
+          for: 2h
+          labels:
+            severity: warning
+          annotations:
+            summary: "ELog index updater is suspended"
+            description: >-
+              Suspending it by hand is normal during an investigation; this
+              fires if it stays suspended, which is how it gets left off by
+              accident after one.
+
+        - alert: ElogUpdaterNotifierBroken
+          expr: |
+            max by (namespace, job_name) (
+              kube_job_status_failed{namespace="{{ .Release.Namespace }}", job_name=~"{{ $full }}-(alert|digest)-.*"}
+            ) > 0
+          for: 15m
+          labels:
+            severity: warning
+          annotations:
+            summary: "The ELog updater's Slack notifier is failing"
+            description: >-
+              The alarm itself cannot run - a bad webhook URL, a missing Secret
+              or an API permission problem. Slack is silent for the wrong
+              reason, so treat quiet as unknown until this clears.
+{{- end }}

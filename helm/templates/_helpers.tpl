@@ -31,7 +31,7 @@ app.kubernetes.io/instance: {{ .Release.Name }}
 Qdrant's in-cluster hostname. This is the one piece of config that is purely
 about topology, and it has to be derived in exactly one place so the API and
 the index-updater CronJob can never disagree about where the index is.
-Mirrors the subchart's own fullname rule; helm/verify.sh asserts the two match.
+Mirrors the subchart's own fullname rule, so the two must be changed together.
 */}}
 {{- define "elog-search.qdrantHost" -}}
 {{- if .Values.qdrant.enabled -}}

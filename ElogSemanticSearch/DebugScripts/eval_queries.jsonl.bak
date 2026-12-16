@@ -1,0 +1,27 @@
+# "source" is the entry the query was written from. "relevant" = source plus other
+# entries judged to also answer the query, from pooling the top-3 of mxbai/mpnet/bm25
+# and reading them. Review each line (eval_retrieval.py --pool "..."), fix wording or
+# IDs, then copy the good ones into eval_queries.jsonl.
+# style: "semantic" = paraphrased in plain words, "keyword" = jargon / device names / IDs, "real" = query that a shifter would have actually asked in the chat.  
+{"query": "UDP errors in cold electronic (CE)", "relevant": [40473, 25572, 25713, 39375, 40540, 413], "style": "real", "not_relevant": [15247, 7024]}
+{"query": "DAQ crashed due to missing fragments", "relevant": [36157, 36899, 36162, 18821, 41360, 18240, 5659, 41802, 29873, 1976, 17952, 9217, 8544, 33749], "style": "real"}
+{"query": "Grab elog entries related to AL9 migration", "relevant": [25599, 39624, 29314, 39522, 26957, 26830, 25237, 34687], "style": "real", "not_relevant": [40231, 2909, 17658, 7935]}
+{"query": "invalid reading for cold electronics (CE)", "relevant": [26836, 33608, 12842, 26839, 15247, 14486, 14485, 25713], "style": "real", "not_relevant": [25222, 40540, 29219, 8898]}
+{"query": "Field cage termination board (FCTB) measurement", "relevant": [2062, 39549, 40795, 9265, 1840, 7242, 7239, 5582], "style": "real", "not_relevant": [8133, 26212, 60]}
+{"query": "CRT south wall", "relevant": [41256, 41975, 10920, 41449, 41364, 40975, 40976, 41050, 1852, 41196, 41383, 41802, 41041], "style": "real", "not_relevant": [41829]}
+{"query": "ARARA voltage", "relevant": [16411, 41408, 41405, 41406, 39253, 20859, 39252], "style": "real", "not_relevant": [37181, 36626, 10729]}
+{"query": "timing distribution change", "relevant": [40337, 39272, 2077, 2483, 12369, 3055, 3272, 12026, 2149, 1968, 2088, 12247, 2960], "style": "real", "not_relevant": [12090, 2385]}
+{"query": "beam gate rate change", "relevant": [16700, 16864, 16852, 16329, 16912, 21400, 16702, 16918, 5084], "style": "real"}
+{"query": "impedence alarming", "relevant": [35889, 25412, 1758, 1497, 1759, 24526, 7731, 5249, 8365, 4369, 1751, 4695, 25411, 24513], "style": "real", "not_relevant": [15843, 2641]}
+{"query": "APSIA installtion work", "relevant": [12595, 25602, 7296, 28960, 13204, 3564, 7345, 25595, 12569, 7234, 6880, 13832, 25591, 26746, 7983, 40115, 13894, 25587, 10729, 13784, 6888, 21317, 27069, 25626, 13822, 12098, 27038, 30724, 27040, 21316], "style": "real", "not_relevant": [13768, 22894]}
+{"query": "filter regeneration", "relevant": [1935, 25757, 40967, 1948, 5079, 1933, 12860, 25751, 12859, 5818, 105, 5825, 25762, 5076, 4677], "style": "real"}
+{"query": "FCTB tripping and re-ramping", "relevant": [38837, 25068, 31248, 11142, 25074, 12862, 18742], "style": "real", "not_relevant": [37201, 8094, 13949, 11097]}
+{"query": "shark fins", "relevant": [8033, 8036, 8069, 28296, 8051, 8030, 38313, 8063, 12683, 8066, 34665, 8065, 8042, 8062, 13992, 42023, 37761], "style": "real"}
+{"query": "digital noise", "relevant": [7160, 29401, 20920, 28235, 35623, 19783, 19808, 403, 582], "style": "real", "not_relevant": [1775]}
+{"query": "choppy events", "relevant": [8536, 8462, 8499, 8741, 8666, 8678, 8671, 8522, 8669, 8703, 8288, 8649, 8701, 8524, 8664, 8698, 8731, 8705, 8654, 8680, 8656, 8466, 6674, 8696, 6677, 8459, 6682, 8645], "style": "real"}
+{"query": "purity monitor voltage change", "relevant": [3438, 2694, 2832, 1656, 5883, 4812, 2784, 1657, 3476, 1842, 1809, 2436, 2262, 3306, 2571, 1858, 1888, 1664, 1873], "style": "real", "not_relevant": [2447]}
+{"query": "timing cable change in 2026", "relevant": [39272, 40337], "style": "real", "start_date": "2026", "end_date": "2026", "not_relevant": [41152, 33611, 39467, 34297, 41364, 36553, 41977]}
+{"query": "TPC AL9 test in 2026", "relevant": [39624, 39522, 34941, 34711, 34615], "style": "real", "start_date": "2026", "end_date": "2026", "not_relevant": [31904, 39467, 37201, 41551, 40223]}
+{"query": "TPC noise from ARARA installtion in 2026", "relevant": [34689, 37825, 37181, 35638, 37133, 35662, 35703, 38868, 39579, 34656, 40011], "style": "real", "start_date": "2026", "end_date": "2026"}
+{"query": "narrow bunch study in 2026", "relevant": [35330, 35219], "style": "real", "start_date": "2026", "end_date": "2026", "not_relevant": [34258, 41837, 34065, 39272, 33549, 40970]}
+{"query": "sbnd_ce_crate3_wib4/FEMB0_AMV33_I", "relevant": [41347, 40374, 41350, 40373, 12747, 41365, 40415, 40440, 40442, 40349, 1942, 27828], "style": "real", "not_relevant": [12207]}

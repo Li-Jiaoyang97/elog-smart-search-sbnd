@@ -1,0 +1,15 @@
+{{- if and .Values.updater.enabled .Values.notify.enabled }}
+# The notifier ships as a ConfigMap rather than being baked into the image, so
+# the alert wording and thresholds can be changed with `helm upgrade` alone -
+# no rebuild, no new image tag, no restart of anything that is serving.
+# The checksum annotation on the CronJobs below picks up every edit.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "elog-search.fullname" . }}-notify
+  labels:
+    {{- include "elog-search.labels" . | nindent 4 }}
+data:
+  notify_updater.py: |
+{{ .Files.Get "files/notify_updater.py" | indent 4 }}
+{{- end }}

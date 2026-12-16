@@ -98,7 +98,9 @@ models:
 eclCredentials:
   # The Secret the CronJob reads. Either synced from Vault by the
   # ExternalSecret below, or created by hand until the Vault coordinates are
-  # known - helm/README.md has the oc command.
+  # known:
+  #   oc create secret generic elog-ecl-credentials \
+  #     --from-literal=username=<user> --from-literal=password=<pass>
   secretName: elog-ecl-credentials
   usernameKey: username
   passwordKey: password
@@ -130,11 +132,14 @@ updater:
   # crawl of all 44,196 IDs, not a stall, so the schedule is back on. Declared
   # here so an upgrade can neither resume nor re-suspend it behind your back.
   suspend: false
-  # Nightly. The ECL is quiet at this hour and a run only walks IDs added since
-  # the checkpoint, so it is minutes, not hours.
-  schedule: "0 5 * * *"
-  # Kubernetes 1.27+ only; empty means the cluster's own timezone.
-  timeZone: ""
+  # Every 8 hours, 30 minutes before each shift handover (SBND shifts change at
+  # 00:00, 08:00 and 16:00 Chicago). The outgoing shifter's entries are indexed
+  # and searchable before they write their summary, instead of waiting up to a
+  # day. A run only walks IDs added since the checkpoint, so it is seconds.
+  schedule: "30 7,15,23 * * *"
+  # Kubernetes 1.27+ only; empty means the cluster's own timezone. Named here
+  # because shift boundaries are local time and must not drift with DST.
+  timeZone: "America/Chicago"
   # Extra flags for run_update.py. Defaults already do a steady-state update;
   # --dry_run is the useful one for a first manual trigger.
   args: []
@@ -142,7 +147,9 @@ updater:
   # Must match updater.resources.limits.cpu below.
   threads: "2"
   startingDeadlineSeconds: 3600
-  successfulJobsHistoryLimit: 3
+  # Three runs a day now, not one, so 3 would keep less than a day of history.
+  # 6 keeps two days - enough to look back at the run before the one that broke.
+  successfulJobsHistoryLimit: 6
   failedJobsHistoryLimit: 3
   backoffLimit: 1
   persistence:
@@ -174,8 +181,9 @@ build:
     uri: https://github.com/Li-Jiaoyang97/elog-smart-search-sbnd.git
     ref: feature/helm-chart
     # Empty because the repo is public, so the clone needs no credentials.
-    # Set to the name of a basic-auth Secret if it is ever made private again;
-    # helm/README.md has the command.
+    # Set to the name of a basic-auth Secret if it is ever made private again:
+    # oc create secret generic <name> --type=kubernetes.io/basic-auth \
+    #   --from-literal=username=<user> --from-literal=password=<token>
     sourceSecret: ""
   dockerfilePath: Dockerfile
   resources:
@@ -187,6 +195,78 @@ build:
       # webhook requires all four values regardless.
       cpu: "2"
       memory: 4Gi
+
+# ---------------------------------------------------------------------------
+# Slack alerting and daily digest (helm/files/notify_updater.py)
+# ---------------------------------------------------------------------------
+
+# Two CronJobs beside the updater. The alert one says nothing when a run was
+# clean - the channel is for things a human has to act on. The digest one posts
+# once a day whether or not anything is wrong, so silence from the alert job
+# can be told apart from a notifier that has quietly died.
+#
+# Needs the webhook Secret to exist first, or the pods sit in
+# CreateContainerConfigError:
+#   oc create secret generic elog-slack-webhook \
+#     --from-literal=webhookUrl='https://hooks.slack.com/services/...'
+notify:
+  enabled: true
+  suspend: false
+
+  # 20 minutes after each updater run. A steady-state run takes under a minute;
+  # the gap covers a slow one. If a run is still in flight the notifier says
+  # nothing and lets the next tick judge the finished run.
+  alertSchedule: "50 7,15,23 * * *"
+  # Morning, with the day shift, half an hour after the 07:30 run.
+  digestSchedule: "0 8 * * *"
+  timeZone: "America/Chicago"
+  # Timezone for the times written into Slack messages. Separate from the one
+  # above: that schedules the pod, this is only how a human reads the message.
+  displayTimeZone: "America/Chicago"
+
+  # How old the last success may be before it is an alert. 8h schedule plus a
+  # run plus grace. Lower and one skipped run wakes someone; much higher and a
+  # dead updater goes unnoticed for a whole day. Shared with the Prometheus
+  # rule below so the two cannot disagree about what "stale" means.
+  staleHours: 10
+  # An incomplete log still being appended to this recently means a run is in
+  # progress, so the notifier stays quiet and lets the next tick judge the
+  # finished run. A steady-state run takes seconds; a first full crawl took
+  # 6h22m, and that must not be reported as a dead run while it is working.
+  inFlightMinutes: 15
+  # Do not repeat an unchanged alert more often than this. The problem is
+  # already in the channel; re-posting it every 8h is how a channel gets muted.
+  repeatHours: 24
+
+  # IDs ECL serves malformed XML for ("mismatched tag: line 9, column 4").
+  # They fail on every run and are not news; a fourth ID appearing is, and the
+  # notifier calls that out specifically. Empty the list to hear about all of
+  # them again.
+  knownBadIds: [911, 5342, 19262]
+
+  slack:
+    secretName: elog-slack-webhook
+    webhookKey: webhookUrl
+
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+
+  resources:
+    requests:
+      cpu: 50m
+      memory: 64Mi
+    limits:
+      # OPA admission on okdprod1 requires all four values.
+      cpu: 200m
+      memory: 256Mi
+
+  prometheusRule:
+    # Off by default: a PrometheusRule in this namespace is only evaluated if
+    # the cluster has user-workload monitoring enabled. Check first with
+    #   oc get ns openshift-user-workload-monitoring
+    #   oc get crd prometheusrules.monitoring.coreos.com
+    # and turn this on once both exist, so the Slack path is not the only one.
+    enabled: false
 
 # ---------------------------------------------------------------------------
 # Qdrant subchart (qdrant/qdrant 1.17.1)
@@ -228,9 +308,8 @@ qdrant:
 
   config:
     cluster:
-      # Off, matching the hand-written StatefulSet this chart replaces, and
-      # matching how the local index was built. Turning this on is step 1 of
-      # going multi-node; see helm/README.md.
+      # Off, matching how the local index was built. Turning this on is step
+      # 1 of going multi-node; see helm/README.md.
       enabled: false
 
   persistence:
@@ -252,6 +331,6 @@ qdrant:
     enabled: true
     initialDelaySeconds: 5
   livenessProbe:
-    # The subchart ships this disabled; the hand-written StatefulSet had it on.
+    # The subchart ships this disabled; an unready Qdrant should be restarted.
     enabled: true
     initialDelaySeconds: 15

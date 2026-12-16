@@ -1,0 +1,106 @@
+{{- if and .Values.updater.enabled .Values.notify.enabled }}
+{{- $top := . }}
+{{- $full := include "elog-search.fullname" . }}
+{{- $jobs := list
+      (dict "suffix" "alert"  "mode" "alert"  "schedule" .Values.notify.alertSchedule
+            "desc" "runs after each updater run; posts only when a human is needed")
+      (dict "suffix" "digest" "mode" "digest" "schedule" .Values.notify.digestSchedule
+            "desc" "once a day; always posts the summary") }}
+{{- range $j := $jobs }}
+---
+# {{ $j.desc }}
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: {{ $full }}-{{ $j.suffix }}
+  labels:
+    {{- include "elog-search.labels" $top | nindent 4 }}
+    app.kubernetes.io/component: notify
+spec:
+  schedule: {{ $j.schedule | quote }}
+  suspend: {{ $top.Values.notify.suspend }}
+  {{- with $top.Values.notify.timeZone }}
+  timeZone: {{ . | quote }}
+  {{- end }}
+  # Two notifiers at once would race on notify_state.json and could double-post.
+  concurrencyPolicy: Forbid
+  # No catch-up. A missed alert tick is covered by the next one, and a missed
+  # digest should not arrive hours late pretending to be today's.
+  startingDeadlineSeconds: 600
+  successfulJobsHistoryLimit: {{ $top.Values.notify.successfulJobsHistoryLimit }}
+  failedJobsHistoryLimit: {{ $top.Values.notify.failedJobsHistoryLimit }}
+  jobTemplate:
+    spec:
+      # Slack and the API are both over the network; one retry covers a blip.
+      # A second failure means the alarm is genuinely broken, and the failed
+      # Job is itself what the Prometheus rule watches for.
+      backoffLimit: 1
+      template:
+        metadata:
+          labels:
+            {{- include "elog-search.selectorLabels" $top | nindent 12 }}
+            app.kubernetes.io/component: notify
+          annotations:
+            # Re-roll the pods when the script changes, so `helm upgrade` after
+            # an edit to files/notify_updater.py actually takes effect.
+            checksum/script: {{ $top.Files.Get "files/notify_updater.py" | sha256sum }}
+        spec:
+          restartPolicy: Never
+          containers:
+            - name: notify
+              # The app image, for python alone - notify_updater.py imports
+              # nothing outside the standard library.
+              image: "{{ $top.Values.image.repository }}:{{ required "image.tag is required - run helm/build.sh and pass --set image.tag=<sha>" $top.Values.image.tag }}"
+              imagePullPolicy: {{ $top.Values.image.pullPolicy }}
+              command: ["python", "/opt/notify/notify_updater.py", "--mode", {{ $j.mode | quote }}]
+              env:
+                - name: COLLECTION_NAME
+                  valueFrom:
+                    configMapKeyRef:
+                      name: {{ $full }}-config
+                      key: COLLECTION_NAME
+                # Display only - used in the "how to look" hint in a message.
+                # Nothing here reads the Kubernetes API.
+                - name: UPDATER_CRONJOB
+                  value: {{ $full }}-updater
+                - name: IN_FLIGHT_MINUTES
+                  value: {{ $top.Values.notify.inFlightMinutes | quote }}
+                - name: ELOG_STATE_DIR
+                  value: {{ $top.Values.updater.stateMountPath | quote }}
+                - name: STALE_HOURS
+                  value: {{ $top.Values.notify.staleHours | quote }}
+                - name: REPEAT_HOURS
+                  value: {{ $top.Values.notify.repeatHours | quote }}
+                - name: DISPLAY_TZ
+                  value: {{ $top.Values.notify.displayTimeZone | quote }}
+                # IDs that fail on every run and are not news. Empty this to
+                # hear about all of them again.
+                - name: KNOWN_BAD_IDS
+                  value: {{ $top.Values.notify.knownBadIds | join "," | quote }}
+                - name: SLACK_WEBHOOK_URL
+                  valueFrom:
+                    secretKeyRef:
+                      name: {{ $top.Values.notify.slack.secretName }}
+                      key: {{ $top.Values.notify.slack.webhookKey }}
+                - name: HOME
+                  value: /tmp
+              volumeMounts:
+                - name: script
+                  mountPath: /opt/notify
+                  readOnly: true
+                # Read-write: the notifier keeps its dedup record and the
+                # digest's baseline counts in notify_state.json here.
+                - name: state
+                  mountPath: {{ $top.Values.updater.stateMountPath }}
+              resources:
+                {{- toYaml $top.Values.notify.resources | nindent 16 }}
+          volumes:
+            - name: script
+              configMap:
+                name: {{ $full }}-notify
+                defaultMode: 0555
+            - name: state
+              persistentVolumeClaim:
+                claimName: {{ $full }}-updater-state
+{{- end }}
+{{- end }}
